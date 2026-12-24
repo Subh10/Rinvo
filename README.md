@@ -1,120 +1,118 @@
 # Rinvo
 
-**Give your words a voice.**
+**Give your words a voice.** Self-hosted multilingual text-to-speech with a CLI, a streaming REST API and
+a GitHub Action. It runs the open [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) model on CPU.
+No API key, account or reference recording is needed.
 
-Rinvo is an open-source, self-hostable text-to-speech (TTS) service with a Python interface, REST API, and browser demo. It separates the product/API layer from the underlying speech model so the backend can be replaced without changing the public API.
+## GitHub Action
 
-> **Status:** MVP scaffold. The API and validation layer are implemented; the Chatterbox-Turbo backend must be installed and tested on a compatible machine before claiming end-to-end speech generation works. Model code, weights, and licenses are separate from Rinvo's code.
-
-## Features
-
-- FastAPI endpoint: `POST /v1/audio/speech`
-- Health and model discovery endpoints
-- Input validation and configurable text length
-- Optional Gradio demo
-- WAV responses
-- Lazy model loading and explicit errors when the backend is unavailable
-- Pytest suite and GitHub Actions CI
-
-## Quick start
-
-Python 3.11 is recommended. Create a virtual environment and install the API dependencies:
-
-```bash
-python -m venv .venv
-# macOS/Linux
-source .venv/bin/activate
-# Windows PowerShell: .venv\\Scripts\\Activate.ps1
-pip install -e '.[dev,demo]'
-cp .env.example .env  # Windows: copy .env.example .env
+```yaml
+- uses: Subh10/Rinvo@v0.6.0
+  id: tts
+  with:
+    text: Hello from Rinvo.
+    voice: af_heart
+- uses: actions/upload-artifact@v6
+  with:
+    name: speech
+    path: ${{ steps.tts.outputs.audio_path }}
 ```
 
-Start the API:
+The first run downloads about 355 MB of model files and caches them. See [all inputs](docs/github-action.md).
+
+## Command line
+
+Python 3.11 or 3.12.
 
 ```bash
-uvicorn rinvo.api:app --host 127.0.0.1 --port 8000
+pip install git+https://github.com/Subh10/Rinvo@v0.6.0
+rinvo say "Welcome to Rinvo." -o hello.wav
+rinvo serve
 ```
-
-Open the interactive API docs at http://127.0.0.1:8000/docs and check http://127.0.0.1:8000/health.
-
-### Generate speech
-
-```bash
-curl -X POST http://127.0.0.1:8000/v1/audio/speech \\
-  -H 'Content-Type: application/json' \\
-  -d '{"input":"Welcome to Rinvo.","response_format":"wav"}' \\
-  --output rinvo.wav
-```
-
-The speech endpoint requires the optional model backend and its compatible dependencies. Install the optional runtime with `pip install -e '.[chatterbox]'` (Python 3.11 is the upstream-recommended baseline). The current upstream Turbo example imports `ChatterboxTurboTTS` from `chatterbox.tts_turbo` and calls `generate(text, audio_prompt_path=...)`; see the [official Chatterbox repository](https://github.com/resemble-ai/chatterbox). Configure `RINVO_AUDIO_PROMPT_PATH` to a local reference recording you are authorized to use. The clip should be longer than five seconds according to the upstream implementation. Install and verify upstream dependencies and license terms before enabling it. Rinvo does not bundle model weights.
-
-### Run the browser demo
-
-```bash
-python demo/app.py
-```
-
-Set `RINVO_BACKEND=chatterbox_turbo` and `RINVO_AUDIO_PROMPT_PATH=/absolute/path/to/authorized-reference.wav` after installing and verifying the backend. The reference recording must exist on the machine running Rinvo. The demo uses the same inference engine as the API.
-
-## Configuration
-
-See `.env.example`. The backend defaults to `mock`, which is useful for tests and API integration checks but does **not** synthesize speech. Set `RINVO_BACKEND=chatterbox_turbo` and `RINVO_AUDIO_PROMPT_PATH` to request real inference. The process returns a clear error if dependencies, model initialization, or the reference audio are unavailable.
-
-## GitHub Actions integration
-
-Rinvo includes a composite GitHub Action at the repository root. It calls a **separately running Rinvo API** and saves the returned WAV file as a workflow artifact; it does not download model weights or run inference on the GitHub runner. See [GitHub Action setup and example workflow](docs/github-action.md).
-
-The Action is implemented, but do not tag a Marketplace release until the branch's CI passes and a real request has been verified against a deployment with a working speech backend. It is not yet proof of end-to-end audio generation.
 
 ## API
 
-### `POST /v1/audio/speech`
-
-Request:
-
-```json
-{
-  "input": "Welcome to Rinvo.",
-  "response_format": "wav"
-}
+```bash
+curl http://127.0.0.1:8000/v1/audio/speech -H 'Content-Type: application/json' \
+  -d '{"input":"Welcome to Rinvo.","voice":"af_heart","speed":1.0}' --output hello.wav
 ```
 
-Successful requests return `audio/wav`. Empty text, excessive input, and unsupported formats return a 4xx response. Model/backend errors return a clear server error rather than fabricated audio.
+| Field | Values |
+| --- | --- |
+| `input` | text, up to `RINVO_MAX_TEXT_CHARS` (5000) |
+| `response_format` | `wav` (default, complete file) or `pcm` (streamed, 24 kHz, 16-bit mono) |
+| `voice` | see `GET /v1/voices` |
+| `speed` | 0.5 to 2.0 |
 
-### `GET /health`
+`GET /health` and `GET /v1/models` describe the service. Set `RINVO_API_KEY` to require
+`Authorization: Bearer <key>`, and put the server behind HTTPS and rate limiting before exposing it.
+Synthesis is serialized per process, so run more processes for concurrent callers.
 
-Returns service health and the configured backend name. This is a process-level health check; it does not guarantee that model weights are available.
+Docker: `docker compose up --build`. Configuration is listed in [.env.example](.env.example).
 
-### `GET /v1/models`
+## Live conversations
 
-Returns the configured model/backend identifier.
+Connect to `ws://127.0.0.1:8000/v1/speak?voice=af_heart` and send JSON as your LLM produces text:
+`{"type":"Speak","text":"..."}`, then `{"type":"Flush"}` at the end of a reply. `{"type":"Clear"}`
+drops pending speech when the caller interrupts (also stop your own playback buffer), and
+`{"type":"Close"}` ends the session. Audio arrives as 24 kHz 16-bit mono PCM. This protocol is
+Rinvo's own and is not guaranteed to work with Deepgram clients.
+
+Short phrases that repeat are cached. On a slow CPU, raise `RINVO_LIVE_MIN_CHARS` to trade a later
+start for fewer pauses. Try `python benchmarks/conversation.py`. With `onnxruntime-gpu` installed
+in place of `onnxruntime`, the GPU is used automatically (untested).
+
+## Phone calls
+
+Rinvo can speak into Twilio calls. See [Twilio setup](docs/twilio.md).
+
+## Languages
+
+Install `rinvo[multi]` for languages other than English (the Action and Docker image include it).
+The voice name picks the language; write the text in that language's own script.
+
+| Language | Example voice | Status |
+| --- | --- | --- |
+| English | `af_heart` | main language |
+| Spanish (Latin American), Italian, French | `ef_dora`, `if_sara`, `ff_siwis` | beta |
+| Japanese, Mandarin | `jf_alpha`, `zf_xiaobei` | beta |
+| Hindi, Portuguese | `hf_alpha`, `pf_dora` | experimental |
+
+For Hindi, `hm_psi` scored best in a speech-recognition check. English words written in Latin
+letters inside Hindi text are pronounced as English. French has one voice. Japanese downloads an extra dictionary on first use. The clock-time, phone
+number and web address handling is English only. No native speaker has reviewed the output yet.
+
+## Pronunciation
+
+Words missing from the dictionary are spelled out letter by letter. To set how one is said, write it
+inline as `[Kubernetes](/kˌubəɹnˈɛTiz/)` using
+[Misaki phonemes](https://github.com/hexgrad/misaki/blob/main/EN_PHONES.md), or add it to
+`PRONUNCIATIONS` in `src/rinvo/kokoro.py`.
+
+## Latency
+
+On a single CPU core the first streamed audio arrived in about 1.2 to 1.6 seconds. This is not
+comparable to GPU-hosted commercial services. See [benchmarks](benchmarks/RESULTS.md).
 
 ## Development
 
 ```bash
 pip install -e '.[dev]'
+ruff check .
 pytest
+RINVO_REAL_MODEL=1 pytest -k real   # downloads the weights
 ```
 
-The tests cover validation, health/model endpoints, and error handling without downloading model weights. A real-model smoke test and benchmark should be run separately on supported hardware.
+## Licensing
 
-## Licensing and provenance
+Rinvo's code is Apache-2.0. The Kokoro-82M weights are Apache-2.0. Pronunciation uses Misaki without
+eSpeak; words missing from its dictionary are spelled out letter by letter. Some dependencies carry
+their own obligations, so read [licensing](docs/licensing.md) before redistributing a bundle.
 
-- Original Rinvo source code is licensed under MIT; see [LICENSE](LICENSE).
-- The selected TTS backend, pretrained checkpoint, dependencies, and assets may have separate terms. Review the exact upstream license and model card before commercial use or redistribution.
-- Rinvo does not claim to have trained the upstream model.
-- Do not synthesize or clone a person's voice without appropriate authorization. Do not commit private recordings, credentials, or model weights.
+# CI workflows
 
-See [docs/licensing.md](docs/licensing.md), [docs/security.md](docs/security.md), and [docs/model-card.md](docs/model-card.md).
+GitHub Marketplace does not list an action whose repository contains workflow files, so these
+live here instead of `.github/workflows/`.
 
-## Roadmap
-
-- [x] API contract, validation, backend abstraction, tests, docs scaffold
-- [ ] Verify upstream model installation and licensing
-- [ ] End-to-end real audio generation on documented hardware
-- [ ] Docker validation and reproducible baseline benchmark
-- [ ] External clean-install verification
-
-## Contributing
-
-Issues and pull requests are welcome. See [CONTRIBUTING.md](.github/CONTRIBUTING.md).
+To verify a release, push a copy of this repository to a second (scratch) repository, move both
+`.yml` files into `.github/workflows/` there, and confirm they pass.
