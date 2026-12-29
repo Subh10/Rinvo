@@ -4,7 +4,18 @@ services:
     ports:
       - "8000:8000"
     environment:
-      RINVO_BACKEND: ${RINVO_BACKEND:-mock}
-      RINVO_MODEL_ID: ${RINVO_MODEL_ID:-chatterbox-turbo}
+      RINVO_BACKEND: ${RINVO_BACKEND:-kokoro}
+      RINVO_MODEL_ID: ${RINVO_MODEL_ID:-kokoro-82m}
       RINVO_DEVICE: ${RINVO_DEVICE:-auto}
+      RINVO_PRECISION: ${RINVO_PRECISION:-fp32}
+      RINVO_CACHE_DIR: /root/.cache/rinvo
+      RINVO_DEFAULT_VOICE: ${RINVO_DEFAULT_VOICE:-}
       RINVO_MAX_TEXT_CHARS: ${RINVO_MAX_TEXT_CHARS:-5000}
+      RINVO_HOST: 0.0.0.0
+      RINVO_PORT: 8000
+    volumes:
+      - rinvo-model-cache:/root/.cache/rinvo
+    restart: unless-stopped
+
+volumes:
+  rinvo-model-cache:

@@ -1,17 +1,46 @@
+# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
-.venv/
-venv/
-.env
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
 .coverage
 htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Build artifacts
+build/
+dist/
+*.whl
+
+# Model weights and checkpoints
+models/
+checkpoints/
+*.onnx
+*.onnx.data
+*.bin
+*.part
+
+# Model and application caches
+.cache/
+.cache-rinvo/
+*.lock
+
+# Generated audio
 *.wav
 *.mp3
 *.flac
-models/
-checkpoints/
+
+# Operating system
 .DS_Store
+Thumbs.db
