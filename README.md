@@ -1,120 +1,270 @@
-# Rinvo
+# Rinvo v0.6.0
 
 **Give your words a voice.**
 
-Rinvo is an open-source, self-hostable text-to-speech (TTS) service with a Python interface, REST API, and browser demo. It separates the product/API layer from the underlying speech model so the backend can be replaced without changing the public API.
+Rinvo is an open-source, self-hostable text-to-speech (TTS) API and developer toolkit powered by Kokoro-82M.
 
-> **Status:** MVP scaffold. The API and validation layer are implemented; the Chatterbox-Turbo backend must be installed and tested on a compatible machine before claiming end-to-end speech generation works. Model code, weights, and licenses are separate from Rinvo's code.
+It provides a Python interface, REST API, command-line interface, and optional browser demo. Model assets are downloaded automatically on first use and verified using SHA-256 checksums.
 
 ## Features
 
-- FastAPI endpoint: `POST /v1/audio/speech`
-- Health and model discovery endpoints
-- Input validation and configurable text length
-- Optional Gradio demo
-- WAV responses
-- Lazy model loading and explicit errors when the backend is unavailable
-- Pytest suite and GitHub Actions CI
+- Kokoro-82M speech synthesis through ONNX Runtime.
+- Automatic first-use model and voice downloads.
+- SHA-256 verification of downloaded model assets.
+- FastAPI REST API with WAV output.
+- Command-line interface.
+- Optional Gradio browser demo.
+- Configurable voices and speech speed.
+- Lazy model initialization and persistent local model cache.
+- Optional pronunciation support for English, Spanish, French, Hindi, Italian, Japanese, Portuguese, and Chinese, subject to voice and dependency availability.
 
-## Quick start
+## Requirements
 
-Python 3.11 is recommended. Create a virtual environment and install the API dependencies:
+- Python 3.11 or 3.12.
+- Internet access for the first model download.
+- Sufficient disk space for model assets.
+- CPU, or a compatible ONNX Runtime execution provider.
+
+## Installation
+
+Clone the repository and enter its directory:
+
+```bash
+git clone https://github.com/Subh10/Rinvo.git
+cd Rinvo
+```
+
+Create and activate a virtual environment:
 
 ```bash
 python -m venv .venv
+
 # macOS/Linux
 source .venv/bin/activate
-# Windows PowerShell: .venv\\Scripts\\Activate.ps1
-pip install -e '.[dev,demo]'
-cp .env.example .env  # Windows: copy .env.example .env
+
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+```
+
+Install Rinvo:
+
+```bash
+python -m pip install .
+```
+
+For development and testing:
+
+```bash
+python -m pip install ".[dev]"
+```
+
+For additional multilingual pronunciation dependencies:
+
+```bash
+python -m pip install ".[multi]"
+```
+
+For the optional browser demo:
+
+```bash
+python -m pip install ".[demo]"
+```
+
+To install all optional components:
+
+```bash
+python -m pip install ".[dev,multi,demo]"
+```
+
+## Model downloads
+
+Rinvo downloads the required Kokoro ONNX model and voice archive automatically when speech synthesis is first requested.
+
+The default model precision is FP32. Set `RINVO_PRECISION=int8` to use the quantized model.
+
+Downloaded assets are checked against their configured SHA-256 checksums before they are accepted. The default cache directory is:
+
+```text
+~/.cache/rinvo
+```
+
+Set `RINVO_CACHE_DIR` to change the cache location.
+
+To download and verify model assets before generating speech:
+
+```bash
+rinvo download
+```
+
+Manual model-file installation is not required. The first download requires internet access.
+
+## Quick start
+
+Start the API:
+
+```bash
+rinvo serve
+```
+
+By default, the API listens on `http://127.0.0.1:8000`.
+
+Interactive API documentation:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+Health endpoint:
+
+```text
+http://127.0.0.1:8000/health
+```
+
+Generate speech using the API:
+
+```bash
+curl -X POST "http://127.0.0.1:8000/v1/audio/speech" \
+  -H "Content-Type: application/json" \
+  -d '{"input":"Welcome to Rinvo.","response_format":"wav"}' \
+  --output rinvo.wav
+```
+
+Successful requests return WAV audio.
+
+## Command-line interface
+
+Download and verify model assets:
+
+```bash
+rinvo download
+```
+
+List available voices:
+
+```bash
+rinvo voices
+```
+
+Generate a WAV file:
+
+```bash
+rinvo say "Welcome to Rinvo." -o welcome.wav
+```
+
+Choose a voice and speech speed:
+
+```bash
+rinvo say "Hello there." --voice af_bella --speed 1.0 -o hello.wav
 ```
 
 Start the API:
 
 ```bash
-uvicorn rinvo.api:app --host 127.0.0.1 --port 8000
+rinvo serve
 ```
 
-Open the interactive API docs at http://127.0.0.1:8000/docs and check http://127.0.0.1:8000/health.
+## API reference
 
-### Generate speech
-
-```bash
-curl -X POST http://127.0.0.1:8000/v1/audio/speech \\
-  -H 'Content-Type: application/json' \\
-  -d '{"input":"Welcome to Rinvo.","response_format":"wav"}' \\
-  --output rinvo.wav
-```
-
-The speech endpoint requires the optional model backend and its compatible dependencies. Install the optional runtime with `pip install -e '.[chatterbox]'` (Python 3.11 is the upstream-recommended baseline). The current upstream Turbo example imports `ChatterboxTurboTTS` from `chatterbox.tts_turbo` and calls `generate(text, audio_prompt_path=...)`; see the [official Chatterbox repository](https://github.com/resemble-ai/chatterbox). Configure `RINVO_AUDIO_PROMPT_PATH` to a local reference recording you are authorized to use. The clip should be longer than five seconds according to the upstream implementation. Install and verify upstream dependencies and license terms before enabling it. Rinvo does not bundle model weights.
-
-### Run the browser demo
-
-```bash
-python demo/app.py
-```
-
-Set `RINVO_BACKEND=chatterbox_turbo` and `RINVO_AUDIO_PROMPT_PATH=/absolute/path/to/authorized-reference.wav` after installing and verifying the backend. The reference recording must exist on the machine running Rinvo. The demo uses the same inference engine as the API.
-
-## Configuration
-
-See `.env.example`. The backend defaults to `mock`, which is useful for tests and API integration checks but does **not** synthesize speech. Set `RINVO_BACKEND=chatterbox_turbo` and `RINVO_AUDIO_PROMPT_PATH` to request real inference. The process returns a clear error if dependencies, model initialization, or the reference audio are unavailable.
-
-## GitHub Actions integration
-
-Rinvo includes a composite GitHub Action at the repository root. It calls a **separately running Rinvo API** and saves the returned WAV file as a workflow artifact; it does not download model weights or run inference on the GitHub runner. See [GitHub Action setup and example workflow](docs/github-action.md).
-
-The Action is implemented, but do not tag a Marketplace release until the branch's CI passes and a real request has been verified against a deployment with a working speech backend. It is not yet proof of end-to-end audio generation.
-
-## API
-
-### `POST /v1/audio/speech`
+### POST /v1/audio/speech
 
 Request:
 
 ```json
 {
   "input": "Welcome to Rinvo.",
-  "response_format": "wav"
+  "response_format": "wav",
+  "voice": "af_bella",
+  "speed": 1.0
 }
 ```
 
-Successful requests return `audio/wav`. Empty text, excessive input, and unsupported formats return a 4xx response. Model/backend errors return a clear server error rather than fabricated audio.
+- `input`: text to synthesize.
+- `response_format`: currently supports `wav`.
+- `voice`: optional Kokoro voice identifier. If omitted, Rinvo selects an available English voice where possible.
+- `speed`: speech speed from 0.5 to 2.0.
 
-### `GET /health`
+Successful responses use the `audio/wav` media type.
 
-Returns service health and the configured backend name. This is a process-level health check; it does not guarantee that model weights are available.
+### GET /health
 
-### `GET /v1/models`
+Returns process-level service health and configured backend information. It does not guarantee that model initialization or speech generation has succeeded.
 
-Returns the configured model/backend identifier.
+### GET /v1/models
 
-## Development
+Returns the configured model and backend identifiers.
+
+## Configuration
+
+Rinvo reads environment variables with the `RINVO_` prefix. A sample configuration is provided in `.env.example`.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `RINVO_BACKEND` | `kokoro` | Speech backend |
+| `RINVO_MODEL_ID` | `kokoro-82m` | Model identifier |
+| `RINVO_DEVICE` | `auto` | Device preference setting |
+| `RINVO_PRECISION` | `fp32` | Model precision: `fp32` or `int8` |
+| `RINVO_CACHE_DIR` | `~/.cache/rinvo` | Model cache directory |
+| `RINVO_DEFAULT_VOICE` | unset | Optional default voice |
+| `RINVO_MAX_TEXT_CHARS` | `5000` | Maximum input length |
+| `RINVO_HOST` | `127.0.0.1` | API bind address |
+| `RINVO_PORT` | `8000` | API port |
+
+Note: the current runtime does not explicitly enforce `RINVO_DEVICE`; see the model card for documented limitations.
+
+## Browser demo
+
+Install the demo dependencies:
 
 ```bash
-pip install -e '.[dev]'
-pytest
+python -m pip install ".[demo]"
 ```
 
-The tests cover validation, health/model endpoints, and error handling without downloading model weights. A real-model smoke test and benchmark should be run separately on supported hardware.
+Run the browser demo from the repository root:
 
-## Licensing and provenance
+```bash
+python demo/app.py
+```
 
-- Original Rinvo source code is licensed under MIT; see [LICENSE](LICENSE).
-- The selected TTS backend, pretrained checkpoint, dependencies, and assets may have separate terms. Review the exact upstream license and model card before commercial use or redistribution.
-- Rinvo does not claim to have trained the upstream model.
-- Do not synthesize or clone a person's voice without appropriate authorization. Do not commit private recordings, credentials, or model weights.
+## Docker
 
-See [docs/licensing.md](docs/licensing.md), [docs/security.md](docs/security.md), and [docs/model-card.md](docs/model-card.md).
+Build and start Rinvo:
 
-## Roadmap
+```bash
+docker compose up --build
+```
 
-- [x] API contract, validation, backend abstraction, tests, docs scaffold
-- [ ] Verify upstream model installation and licensing
-- [ ] End-to-end real audio generation on documented hardware
-- [ ] Docker validation and reproducible baseline benchmark
-- [ ] External clean-install verification
+The Compose configuration exposes the API on port 8000 and uses a persistent Docker volume for model caching. Model assets are downloaded on the first speech-generation request if they are not already cached.
 
-## Contributing
+## Multilingual support
 
-Issues and pull requests are welcome. See [CONTRIBUTING.md](.github/CONTRIBUTING.md).
+The current pronunciation implementation maps Kokoro voice prefixes as follows:
+
+| Prefix | Language |
+|---|---|
+| `a`, `b` | English |
+| `e` | Spanish |
+| `f` | French |
+| `h` | Hindi |
+| `i` | Italian |
+| `j` | Japanese |
+| `p` | Portuguese |
+| `z` | Chinese |
+
+Install the `multi` extra for additional pronunciation dependencies. Actual voice availability and pronunciation quality depend on the selected voice, installed dependencies, and upstream model capabilities.
+
+## GitHub Action
+
+Rinvo includes a composite GitHub Action in `action.yml` for sending text to a running Rinvo API and saving the returned WAV file. It requires an API endpoint that is already deployed and reachable; the Action does not deploy or host a TTS server. See [GitHub Action and Marketplace instructions](docs/github-action.md) for setup, inputs, security requirements, and publication status.
+
+## Security and licensing
+
+The current API does not provide built-in authentication, rate limiting, or tenant isolation. Do not expose it directly to an untrusted network without appropriate gateway or reverse-proxy protections.
+
+Rinvo source code is licensed under Apache-2.0. The upstream model, voice assets, and third-party dependencies may have separate terms. Review those terms before redistribution or commercial deployment.
+
+See [Security and Privacy](docs/security.md), [Model Card](docs/model-card.md), and [Licensing and Third-Party Provenance](docs/licensing.md).
+
+## Project status
+
+Rinvo v0.6.0 includes the Kokoro ONNX integration, API, CLI, automatic checksum-verified model downloads, and automated tests. A passing unit-test suite does not by itself establish real-model audio quality, hardware performance, or production deployment readiness. Those require validation against a real model-backed deployment.
+
