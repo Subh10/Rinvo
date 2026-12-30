@@ -70,7 +70,10 @@ def test_synthesize_uses_default_english_voice(fake_engine):
 
     assert result.model_id == "kokoro-82m"
     assert result.sample_rate == 24000
-    assert np.array_equal(result.audio, np.array([0.1, 0.2, 0.3]))
+    assert np.array_equal(
+        result.audio,
+        np.array([0.1, 0.2, 0.3], dtype=np.float32),
+    )
 
     assert fake_engine._model.calls == [
         ("Hello Rinvo", "af_bella", 1.0)
