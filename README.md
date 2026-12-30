@@ -254,7 +254,7 @@ Install the `multi` extra for additional pronunciation dependencies. Actual voic
 
 ## GitHub Action
 
-Rinvo includes a composite GitHub Action in `action.yml` for sending text to a running Rinvo API and saving the returned WAV file. It requires an API endpoint that is already deployed and reachable; the Action does not deploy or host a TTS server. See [GitHub Action and Marketplace instructions](docs/github-action.md) for setup, inputs, security requirements, and publication status.
+The official GitHub Marketplace Action is maintained in the separate [Rinvo-action repository](https://github.com/Subh10/Rinvo-action). It sends text to an already-running Rinvo API and saves the returned WAV file; it does not deploy or host a TTS server. See [GitHub Action and Marketplace instructions](docs/github-action.md) for setup, inputs, security requirements, and release status.
 
 ## Security and licensing
 
