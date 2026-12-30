@@ -1,6 +1,8 @@
 # Rinvo GitHub Action
 
-Rinvo includes a composite GitHub Action at the repository root. It sends text to a **running Rinvo API** and saves the returned WAV file. It does not install model weights, host the model, or run speech inference inside the GitHub-hosted runner.
+The official GitHub Action is maintained in the dedicated [Subh10/Rinvo-action](https://github.com/Subh10/Rinvo-action) repository. It sends text to a **running Rinvo API** and saves the returned WAV file. It does not install model weights, host the model, or run speech inference inside the GitHub-hosted runner.
+
+The Marketplace Action's metadata and release tags live in the dedicated Action repository. Do not use `Subh10/Rinvo@...` for the Marketplace Action.
 
 ## Prerequisites
 
@@ -12,7 +14,7 @@ Rinvo includes a composite GitHub Action at the repository root. It sends text t
 
 ## Example workflow
 
-Replace `Subh10/Rinvo@<published-version-tag>` with the immutable version tag shown on the published GitHub Marketplace listing after the Action has been released.
+After the coordinated Action release is published, replace the version below only when a newer compatible release is available.
 
 ```yaml
 name: Generate voiceover
@@ -29,7 +31,7 @@ jobs:
     steps:
       - name: Generate speech
         id: speech
-        uses: Subh10/Rinvo@<published-version-tag>
+        uses: Subh10/Rinvo-action@v0.6.0
         with:
           api_url: ${{ vars.RINVO_API_URL }}
           text: |
@@ -45,7 +47,7 @@ jobs:
           path: ${{ steps.speech.outputs.audio_path }}
 ```
 
-Set `RINVO_API_URL` as a repository or organization Actions variable and `RINVO_API_TOKEN` as a secret. The token is only useful if the deployment's proxy validates it. GitHub-hosted runners must be able to reach the API URL; localhost on the runner is not your own machine.
+The `v0.6.0` reference becomes usable after that tag is published in [Rinvo-action releases](https://github.com/Subh10/Rinvo-action/releases). Set `RINVO_API_URL` as a repository or organization Actions variable and `RINVO_API_TOKEN` as a secret. The token is only useful if the deployment's proxy validates it. GitHub-hosted runners must be able to reach the API URL; localhost on the runner is not your own machine.
 
 ## Inputs and output
 
@@ -72,13 +74,13 @@ Output:
 
 ## Marketplace publication checklist
 
-- [ ] Confirm repository license and third-party notices are consistent.
-- [ ] Confirm the root `action.yml` metadata, input descriptions, branding, and composite runtime.
-- [ ] Keep this usage documentation and the root README accurate.
-- [ ] Run CI and the real Kokoro inference workflow.
-- [ ] Create and test a versioned release tag.
-- [ ] Publish the Action through GitHub Marketplace using the repository's release flow.
-- [ ] Verify the Marketplace listing, installation instructions, and version reference.
-- [ ] Keep the listing's claims limited to the actual API-client behavior; do not describe it as a hosted TTS service.
+- [x] Dedicated public Action repository created: [Subh10/Rinvo-action](https://github.com/Subh10/Rinvo-action).
+- [x] Root `action.yml`, composite runtime, inputs, outputs, and Marketplace branding checked against GitHub's metadata requirements.
+- [x] README, Apache-2.0 license, and third-party notice present in the Action repository.
+- [x] Action CI green.
+- [x] Main Rinvo CI and real Kokoro inference smoke test green.
+- [ ] Publish coordinated `Rinvo v0.6.0` and Action `v0.6.0` releases.
+- [ ] Complete GitHub Marketplace Developer Agreement / 2FA owner steps and publish the Action listing.
+- [ ] Verify the live Marketplace listing and installation instructions.
 
-Marketplace publication is a separate GitHub publishing step and is not completed merely by committing `action.yml`.
+Marketplace publication is a separate GitHub publishing step and is not completed merely by committing `action.yml`. GitHub requires a public repository, a single root action metadata file, and a unique action name; the owner must accept the Marketplace Developer Agreement and publish a release with two-factor authentication.
