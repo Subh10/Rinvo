@@ -1,6 +1,12 @@
 name: real-tts-smoke
 
 on:
+  push:
+    branches: [release-0.6.0]
+    paths:
+      - '.github/workflows/real-tts-smoke.yml'
+      - 'src/rinvo/**'
+      - 'pyproject.toml'
   workflow_dispatch:
 
 permissions:
