@@ -1,0 +1,69 @@
+name: real-tts-smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-tts-smoke-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  kokoro-inference:
+    name: Kokoro model download and real inference
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out release branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install Rinvo
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install .
+      - name: Download model and synthesize speech
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import numpy as np
+          import soundfile as sf
+          from rinvo.engine import TTSService
+
+          output = Path("rinvo-real-tts-smoke.wav")
+          service = TTSService(cache_dir=Path.home() / ".cache" / "rinvo-ci")
+          result = service.synthesize(
+              "Rinvo real text to speech validation.",
+              voice="af_heart",
+              speed=1.0,
+          )
+
+          audio = np.asarray(result.audio, dtype=np.float32)
+          assert audio.ndim == 1, f"Expected mono audio, got shape {audio.shape}"
+          assert audio.size > 0, "Model returned empty audio"
+          assert np.isfinite(audio).all(), "Model returned non-finite samples"
+          assert result.sample_rate == 24000, result.sample_rate
+
+          sf.write(output, audio, result.sample_rate, format="WAV")
+          decoded, sample_rate = sf.read(output, dtype="float32")
+          assert sample_rate == 24000, sample_rate
+          assert decoded.ndim == 1 and decoded.size > 0
+          assert np.isfinite(decoded).all()
+          print(
+              f"REAL_TTS_OK model={result.model_id} "
+              f"sample_rate={sample_rate} samples={decoded.size} "
+              f"duration_seconds={decoded.size / sample_rate:.2f}"
+          )
+          PY
+      - name: Upload generated audio evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: rinvo-real-tts-smoke-audio
+          path: rinvo-real-tts-smoke.wav
+          if-no-files-found: error
+          retention-days: 7
