@@ -2,9 +2,9 @@
 
 **Give your words a voice.**
 
-Rinvo is an open-source, self-hostable text-to-speech (TTS) API and developer toolkit powered by Kokoro-82M.
+Rinvo is an open-source, self-hostable AI voice-generation and text-to-speech platform powered by Kokoro-82M. It transforms written text into natural-sounding speech through an integrated voice-generation engine, developer API, command-line interface, and optional interactive web demo.
 
-It provides a Python interface, REST API, command-line interface, and optional browser demo. Model assets are downloaded automatically on first use and verified using SHA-256 checksums.
+Built for developers, creators, and organizations, Rinvo makes AI-powered speech generation accessible, extensible, and self-hostable. provides a Python interface, REST API, command-line interface, and optional browser demo. Model assets are downloaded automatically on first use and verified using SHA-256 checksums.
 
 ## Features
 
